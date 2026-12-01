@@ -838,7 +838,7 @@ MonoBehaviour:
       m_Calls: []
   m_SerializedLibrary: {fileID: 11400000, guid: a8ecae8c2b160884ab4c43c4cf2d401b, type: 2}
   m_MaxNumberOfMovingImages: 1
-  m_TrackedImagePrefab: {fileID: 8558964099798207019, guid: d74ae4ab69df6be46a93083df7b0e62b, type: 3}
+  m_TrackedImagePrefab: {fileID: 1399002970294054835, guid: 28f1211f6477e7844b65c7f427c32841, type: 3}
 --- !u!114 &596788522
 MonoBehaviour:
   m_ObjectHideFlags: 0
