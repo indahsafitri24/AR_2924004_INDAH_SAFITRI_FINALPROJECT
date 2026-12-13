@@ -1,0 +1,80 @@
+newmtl pcb
+Ka 1 1 1
+Kd 0.05 0.32 0.22
+Ks 0.15 0.15 0.15
+Ns 30
+d 1
+illum 2
+
+newmtl black
+Ka 1 1 1
+Kd 0.04 0.04 0.05
+Ks 0.3 0.3 0.3
+Ns 60
+d 1
+illum 2
+
+newmtl silver
+Ka 1 1 1
+Kd 0.78 0.8 0.84
+Ks 0.6 0.6 0.6
+Ns 90
+d 1
+illum 2
+
+newmtl gold
+Ka 1 1 1
+Kd 0.9 0.72 0.2
+Ks 0.7 0.7 0.7
+Ns 100
+d 1
+illum 2
+
+newmtl blue
+Ka 1 1 1
+Kd 0.15 0.2 0.75
+Ks 0.4 0.4 0.4
+Ns 70
+d 1
+illum 2
+
+newmtl red
+Ka 1 1 1
+Kd 0.8 0.12 0.12
+Ks 0.3 0.3 0.3
+Ns 40
+d 1
+illum 2
+
+newmtl gray
+Ka 1 1 1
+Kd 0.3 0.31 0.34
+Ks 0.3 0.3 0.3
+Ns 40
+d 1
+illum 2
+
+newmtl white
+Ka 1 1 1
+Kd 0.92 0.92 0.9
+Ks 0.2 0.2 0.2
+Ns 30
+d 1
+illum 2
+
+newmtl dark
+Ka 1 1 1
+Kd 0.12 0.13 0.16
+Ks 0.3 0.3 0.3
+Ns 40
+d 1
+illum 2
+
+newmtl ramgreen
+Ka 1 1 1
+Kd 0.06 0.4 0.28
+Ks 0.2 0.2 0.2
+Ns 30
+d 1
+illum 2
+

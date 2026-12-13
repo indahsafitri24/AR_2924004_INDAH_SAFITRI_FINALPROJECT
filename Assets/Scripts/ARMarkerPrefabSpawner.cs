@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
@@ -17,21 +16,24 @@ public class ARMarkerPrefabSpawner : MonoBehaviour
     public ARTrackedImageManager trackedImageManager;
 
     [Header("Daftar Prefab Marker")]
-    public List<MarkerPrefab> markerPrefabs =
-        new List<MarkerPrefab>();
+    public List<MarkerPrefab> markerPrefabs = new List<MarkerPrefab>();
 
-    // Menyimpan pasangan nama marker dan prefab
+    [Header("Feedback saat marker ditemukan (opsional)")]
+    public AudioSource foundAudioSource;
+    public AudioClip foundClip;
+
     private Dictionary<string, GameObject> prefabDictionary =
-        new Dictionary<string, GameObject>(
-            System.StringComparer.OrdinalIgnoreCase);
+        new Dictionary<string, GameObject>(System.StringComparer.OrdinalIgnoreCase);
 
-    // Menyimpan objek yang sudah dibuat
+    // Satu objek per marker (TrackableId) -> tidak ada duplikasi saat Recover
     private Dictionary<TrackableId, GameObject> spawnedObjects =
         new Dictionary<TrackableId, GameObject>();
 
-    // Mencegah Debug Log berulang
-    private HashSet<string> warnedMarkers =
-        new HashSet<string>();
+    // Marker yang saat ini sedang terlacak (untuk log Found/Lost/Recover)
+    private HashSet<TrackableId> visibleIds = new HashSet<TrackableId>();
+    // Marker yang pernah Lost (supaya log berikutnya bernama Recover)
+    private HashSet<TrackableId> everLostIds = new HashSet<TrackableId>();
+    private HashSet<string> warnedMarkers = new HashSet<string>();
 
     private void Awake()
     {
@@ -39,46 +41,37 @@ public class ARMarkerPrefabSpawner : MonoBehaviour
 
         foreach (MarkerPrefab item in markerPrefabs)
         {
-            if (item.prefab != null &&
-                !string.IsNullOrWhiteSpace(item.markerName))
+            if (item.prefab != null && !string.IsNullOrWhiteSpace(item.markerName))
             {
                 string key = item.markerName.Trim();
 
                 if (prefabDictionary.ContainsKey(key))
                 {
-                    Debug.LogWarning(
-                        "Nama marker duplikat: " + key);
+                    Debug.LogWarning("Nama marker duplikat: " + key);
                     continue;
                 }
 
                 prefabDictionary.Add(key, item.prefab);
-
-                Debug.Log(
-                    "Prefab berhasil didaftarkan: " + key);
+                Debug.Log("Prefab berhasil didaftarkan: " + key);
             }
             else
             {
-                Debug.LogError(
-                    "Nama marker atau prefab belum diisi!");
+                Debug.LogWarning("Ada entri Marker Prefab yang belum lengkap (nama/prefab kosong).");
             }
         }
 
-        Debug.Log(
-            "Total prefab terdaftar: " +
-            prefabDictionary.Count);
+        Debug.Log("Total prefab terdaftar: " + prefabDictionary.Count);
     }
 
     private void Start()
     {
         if (trackedImageManager == null)
         {
-            Debug.LogError(
-                "AR Tracked Image Manager belum dihubungkan!");
+            Debug.LogError("AR Tracked Image Manager belum dihubungkan!");
             return;
         }
 
-        Debug.Log(
-            "AR Marker Prefab Spawner berhasil dijalankan.");
+        Debug.Log("AR Marker Prefab Spawner berhasil dijalankan.");
     }
 
     private void Update()
@@ -86,113 +79,87 @@ public class ARMarkerPrefabSpawner : MonoBehaviour
         if (trackedImageManager == null)
             return;
 
-        HashSet<TrackableId> currentIds =
-            new HashSet<TrackableId>();
+        HashSet<TrackableId> currentIds = new HashSet<TrackableId>();
 
-        foreach (ARTrackedImage image in
-                 trackedImageManager.trackables)
+        foreach (ARTrackedImage image in trackedImageManager.trackables)
         {
-            currentIds.Add(image.trackableId);
+            TrackableId id = image.trackableId;
+            currentIds.Add(id);
 
-            string imageName =
-                image.referenceImage.name.Trim();
+            string imageName = image.referenceImage.name.Trim();
+            bool isTracking = image.trackingState == TrackingState.Tracking;
 
-            // Periksa status tracking
-            if (image.trackingState != TrackingState.Tracking)
+            if (!isTracking)
             {
-                if (spawnedObjects.TryGetValue(
-                    image.trackableId,
-                    out GameObject existing))
+                // LOST: sembunyikan, jangan hapus (agar tidak duplikat saat Recover)
+                if (spawnedObjects.TryGetValue(id, out GameObject existing))
                 {
                     existing.SetActive(false);
                 }
 
+                if (visibleIds.Remove(id))
+                {
+                    everLostIds.Add(id);
+                    Debug.Log("MARKER LOST: " + imageName + " -> model disembunyikan.");
+                }
                 continue;
             }
 
-            Debug.Log(
-                "MARKER TERDETEKSI: " + imageName);
-
-            // Cari prefab berdasarkan nama marker
-            if (!prefabDictionary.TryGetValue(
-                imageName, out GameObject prefab))
+            if (!prefabDictionary.TryGetValue(imageName, out GameObject prefab))
             {
                 if (warnedMarkers.Add(imageName))
                 {
-                    Debug.LogWarning(
-                        "Prefab tidak ditemukan untuk marker: " +
-                        imageName);
+                    Debug.LogWarning("Prefab tidak ditemukan untuk marker: " + imageName);
                 }
-
                 continue;
             }
 
-            GameObject spawned;
-
-            // Buat objek jika belum pernah dibuat
-            if (!spawnedObjects.TryGetValue(
-                image.trackableId, out spawned))
+            if (!spawnedObjects.TryGetValue(id, out GameObject spawned))
             {
-                spawned = Instantiate(
-                    prefab,
-                    image.transform);
-
+                spawned = Instantiate(prefab, image.transform);
                 spawned.name = prefab.name;
-
-                // Atur posisi relatif terhadap marker
-                spawned.transform.localPosition =
-                    Vector3.zero;
-
-                spawned.transform.localRotation =
-                    Quaternion.identity;
-
-                spawnedObjects.Add(
-                    image.trackableId, spawned);
-
-                Debug.Log(
-                    "MODEL BERHASIL DIMUNCULKAN: " +
-                    prefab.name);
+                spawned.transform.localPosition = Vector3.zero;
+                spawned.transform.localRotation = Quaternion.identity;
+                spawnedObjects.Add(id, spawned);
+                Debug.Log("MODEL BERHASIL DIMUNCULKAN: " + prefab.name);
             }
 
-            // Tampilkan model selama marker terlacak
             if (!spawned.activeSelf)
             {
                 spawned.SetActive(true);
             }
 
-            // Ikuti posisi dan rotasi marker
-            spawned.transform.localPosition =
-                Vector3.zero;
-
-            spawned.transform.localRotation =
-                Quaternion.identity;
-        }
-
-        // Periksa marker yang sudah tidak terdeteksi
-        List<TrackableId> removedIds =
-            new List<TrackableId>();
-
-        foreach (TrackableId id in spawnedObjects.Keys)
-        {
-            if (!currentIds.Contains(id))
+            // Log hanya saat status BERUBAH (tidak tiap frame)
+            if (visibleIds.Add(id))
             {
-                removedIds.Add(id);
+                string status = everLostIds.Contains(id) ? "RECOVER" : "FOUND";
+                Debug.Log("MARKER " + status + ": " + imageName);
+
+                if (foundAudioSource != null && foundClip != null)
+                {
+                    foundAudioSource.PlayOneShot(foundClip);
+                }
             }
         }
 
-        // Hapus model yang marker-nya sudah dihapus
+        // Marker yang benar-benar dihapus oleh sistem
+        List<TrackableId> removedIds = new List<TrackableId>();
+        foreach (TrackableId id in spawnedObjects.Keys)
+        {
+            if (!currentIds.Contains(id)) removedIds.Add(id);
+        }
+
         foreach (TrackableId id in removedIds)
         {
-            if (spawnedObjects.TryGetValue(
-                id, out GameObject obj))
+            if (spawnedObjects.TryGetValue(id, out GameObject obj))
             {
                 Destroy(obj);
             }
 
             spawnedObjects.Remove(id);
-
-            Debug.Log(
-                "Marker sudah tidak terdeteksi. Model dihapus.");
+            visibleIds.Remove(id);
+            everLostIds.Remove(id);
+            Debug.Log("Marker dihapus oleh sistem. Model dihapus.");
         }
     }
 }
